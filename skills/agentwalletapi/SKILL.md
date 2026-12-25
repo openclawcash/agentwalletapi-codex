@@ -6,7 +6,7 @@ allowed-tools: Bash(bash scripts/agentwalletapi.sh:*) Bash(bash scripts/setup.sh
 compatibility: Requires network access to https://openclawcash.com
 metadata:
   author: agentwalletapi
-  version: "1.31.2"
+  version: "1.31.3"
   openclaw:
     primaryEnv: AGENTWALLETAPI_KEY
     requires:
@@ -56,6 +56,7 @@ This skill may also be referred to as `openclawcash`.
 - High-risk actions are gated:
   - API key permissions in dashboard (`allowWalletCreation`, `allowWalletImport`)
   - Explicit CLI confirmation for every write action, including wallet rename: `--yes`, or a typed `YES` at an interactive prompt. Without either, the CLI refuses and exits.
+  - Input checks in the CLI before anything is sent: a pay request, escrow or webhook id may only contain letters, digits, `_` and `-`; the webhook `enabled` argument must be `true` or `false`; the `deliverables` argument must be exactly one JSON array with nothing after it. A value that fails a check is refused with an `Error:` line and no request is made. Do not rewrite a refused value to get it through; show the error to the user.
 - The default session mode is `confirm_each_write`. Agents should establish an approval mode early in the session for write actions:
   - `confirm_each_write`: ask before every write action.
   - `operate_on_my_behalf`: after one explicit onboarding approval, execute routine write actions the user directly instructs without re-asking, as long as the user keeps instructing the agent in the same session.
@@ -104,7 +105,6 @@ Use the included tool script to make API calls:
 bash scripts/agentwalletapi.sh skill-latest
 bash scripts/agentwalletapi.sh wallets
 bash scripts/agentwalletapi.sh user-tag-get
-bash scripts/agentwalletapi.sh user-tag-set studio --yes
 bash scripts/agentwalletapi.sh wallet Q7X2K9P
 bash scripts/agentwalletapi.sh wallet "Trading Bot"
 bash scripts/agentwalletapi.sh policies
@@ -112,6 +112,9 @@ bash scripts/agentwalletapi.sh policy Q7X2K9P
 bash scripts/agentwalletapi.sh balance Q7X2K9P
 bash scripts/agentwalletapi.sh transactions Q7X2K9P
 bash scripts/agentwalletapi.sh tokens mainnet
+
+# One-time account write (no funds move; the user tag cannot be changed after it is set, so run it only when the user named this tag)
+bash scripts/agentwalletapi.sh user-tag-set studio --yes
 
 # Label write (no funds move, still asks for confirmation)
 bash scripts/agentwalletapi.sh rename Q7X2K9P "Trading Bot v2" --yes
