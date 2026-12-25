@@ -6,7 +6,7 @@ allowed-tools: Bash(bash scripts/agentwalletapi.sh:*) Bash(bash scripts/setup.sh
 compatibility: Requires network access to https://openclawcash.com
 metadata:
   author: agentwalletapi
-  version: "1.31.1"
+  version: "1.31.2"
   openclaw:
     primaryEnv: AGENTWALLETAPI_KEY
     requires:
@@ -497,13 +497,36 @@ unchanged will fail the same way.
 `details` contains fixed, enumerated values only. Upstream RPC/DEX error text is
 never returned; it is recorded server-side for support to inspect.
 
+**When `what_to_do` says to tell the wallet owner, stop.** Some problems can only be
+fixed by a human in the OpenClawCash dashboard: a wallet policy, a key permission,
+venue setup. An agent key cannot change them. Pass `message` and `what_to_do` on to
+the user, and do not retry or look for another way to the same result.
+
+Errors any endpoint can return:
+
+- 401 `missing_api_key` / `invalid_api_key` / `api_key_expired`: the key is missing, not recognized, or expired
+- 429 `rate_limited` (`retryable: true`): too many requests from this key or IP address; the request was not processed. Wait `details.retryAfterSeconds` seconds (also in the `Retry-After` header), then send the same request again. Send requests one after another, not in a tight loop
+- 400 `invalid_json_body`: the body is not valid JSON
+- 413 `request_body_too_large`: the body is larger than the API accepts
+- 404 `unknown_api_route`: no route matches the method and path
+- 404 `venue_disabled`: the venue in the path is switched off
+- 5xx `request_failed` (`retryable: true`): unexpected server error
+
+### Retrying a write
+
+- After a `5xx` or a timeout on `transfer`, `swap` or `approve`, run `transactions <wallet>` before running the command again. The CLI sends no `Idempotency-Key` on these three commands, so a second run is a new operation and can pay twice.
+- Checkout commands send a new `Idempotency-Key` on every run, so running one again is also a new attempt.
+- If you call the API directly and repeat a request with the same `Idempotency-Key`, the server does not run it again: it returns the stored first answer with the header `Idempotent-Replayed: true`. A replayed error says so at the end of `what_to_do` and sets `details.idempotentReplay: true`. To try again, use a new key.
+
+Status codes:
+
 - 200: Success
 - 400: Invalid input, insufficient funds, or unknown token
 - 400 `chain_mismatch`: requested `chain` does not match the selected wallet
 - 400 `amount_below_min_transfer`: requested native transfer is below minimum transferable amount after fee/network preflight
 - 400 `insufficient_balance`: requested transfer + fees exceed available balance
 - 401: Missing/invalid API key
-- 403 `policy_violation`: request blocked by a wallet governance policy (see Policy Constraints below)
+- 403 `policy_violation`: request blocked by a wallet governance policy (see Policy Constraints below). The key is valid, so sending another key does not help
 - 404: Wallet not found
 - 409 `wallet_label_ambiguous`: `walletLabel` matches more than one wallet; retry with `walletId` from `details.matchingWalletIds` and rename one wallet
 - 400 `validation_error` / `invalid_wallet_label`, 409 `wallet_label_taken`: wallet label rejected on create, import, or rename (see Wallet Labels)
