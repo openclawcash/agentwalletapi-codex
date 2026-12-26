@@ -6,7 +6,7 @@ allowed-tools: Bash(bash scripts/agentwalletapi.sh:*) Bash(bash scripts/setup.sh
 compatibility: Requires network access to https://openclawcash.com
 metadata:
   author: agentwalletapi
-  version: "1.31.3"
+  version: "1.31.5"
   openclaw:
     primaryEnv: AGENTWALLETAPI_KEY
     requires:
